@@ -1,0 +1,23 @@
+{
+  "brand": "Store name as shoppers write it",
+  "aliases": ["short name", "domain.com"],
+  "domain": "store.com",
+  "myshopify": "handle.myshopify.com",
+  "sells": "what the store sells, in shopper words",
+  "description": "One factual sentence: what, for whom, where it ships.",
+  "buyers": "who buys",
+  "market": "US",
+  "markets": ["US"],
+  "languages": ["en"],
+  "b2b": false,
+  "engines": ["chatgpt", "perplexity", "google-ai-mode", "gemini", "copilot", "claude"],
+  "top_categories": [{"name": "Category", "url": "https://store.com/collections/handle"}],
+  "best_sellers": ["product-handle"],
+  "not_confused_with": [{"name": "Namesake", "domain": "namesake.com", "terms": ["words only the namesake uses"]}],
+  "competitors": {
+    "Competitor": {"domain": "competitor.com", "aliases": []},
+    "Marketplace": "amazon.com"
+  },
+  "shopclaw_brain": null,
+  "assumptions": []
+}

@@ -13,10 +13,15 @@ Practical, copy-able guides for running a Shopify business with Claude Code or C
 | 3b | [Klaviyo connector](guides/03b-klaviyo-connector.md) | Official Klaviyo MCP: remote and local setup, scopes, safe-send guardrails |
 | 4 | [BFCM 2026 prep + prompts](guides/04-bfcm-2026-prep.md) | Data-driven plan from Shopify, Meta, Google Ads and Klaviyo data: pull, reconcile, strategy, staging, live monitoring |
 | 5 | [CRO audit skill by ECORN](skills/ecorn-cro-audit/SKILL.md) | A full Shopify CRO audit procedure with GA4 and Clarity, as a Claude skill |
+| 6 | [ShopClaw AEO skill](skills/shopclaw-aeo/) | Get recommended by AI shopping agents: onboarding, agent-readiness and AI-answer audits, ranked fixes, a 90-day plan and verified implementation, for Claude and Codex |
 
 ## Using the CRO audit skill
 
 The skill is a single `SKILL.md`. Put the folder `skills/ecorn-cro-audit/` where your Claude setup loads skills (for Claude Code, a `.claude/skills/` folder in your project or your home directory), then ask for a CRO audit of a store. It expects browser automation for the live walkthrough and read access to the store's Shopify, GA4 and Clarity.
+
+## Using the AEO skill
+
+`skills/shopclaw-aeo/` is a full skill folder: `SKILL.md`, Python scripts (standard library only), references and Liquid templates. Copy the folder to `~/.claude/skills/` (Claude Code), `~/.codex/skills/` (Codex), or zip it and upload it in Claude.ai, then ask "Onboard <store> for AEO". It works read-only from public pages and gets deeper with Shopify Admin, GA4 and Search Console access. Details in [its README](skills/shopclaw-aeo/README.md).
 
 ## Principles behind all of it
 
