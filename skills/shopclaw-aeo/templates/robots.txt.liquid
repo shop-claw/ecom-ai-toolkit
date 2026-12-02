@@ -1,0 +1,90 @@
+{%- comment -%}
+  templates/robots.txt.liquid (shopclaw-aeo)
+
+  Keeps every Shopify default rule (the loop below) and appends optional AI-crawler policy.
+  Shopify's defaults already allow AI search and user agents unless a rule says otherwise, so
+  the explicit allow block is documentation plus insurance against future default changes.
+  Verify after install at {shop}/robots.txt.
+{%- endcomment -%}
+{%- for group in robots.default_groups -%}
+{{ group.user_agent }}
+{%- for rule in group.rules %}
+{{ rule }}
+{%- endfor %}
+{%- if group.sitemap != blank %}
+{{ group.sitemap }}
+{%- endif %}
+
+{% endfor -%}
+
+{%- comment -%}
+  ===== OPTIONAL A: explicitly ALLOW AI search and user-triggered agents (recommended) =====
+  These fetch pages to answer a shopper's question or to cite you. Allowing them is what makes
+  the store visible in ChatGPT search, Perplexity and Claude search answers.
+  Remove the comment wrapper to activate.
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+
+User-agent: Claude-User
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+{%- endcomment -%}
+
+{%- comment -%}
+  ===== OPTIONAL B: BLOCK training-only crawlers (a BUSINESS CHOICE, default OFF) =====
+  Blocking these stops your content from being used to train models. It does not remove you
+  from AI search answers (those use the agents in block A).
+
+  WARNING: Google-Extended controls whether Google may use your content for Gemini
+  (including grounding of Gemini answers). Blocking it can reduce your presence in Gemini.
+  It does not affect Google Search ranking or AI Overviews eligibility handled by Googlebot.
+  Decide deliberately, then remove the comment wrapper to activate.
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+{%- endcomment -%}
