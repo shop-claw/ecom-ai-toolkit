@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Variant picker fixture</title>
+<h1>Canvas bag</h1>
+<label for="size">Size</label>
+<select id="size"><option value="S-101">Small</option><option value="M-102">Medium</option></select>
+<button id="add">Add to cart</button>
+<output aria-label="Added variant"></output>
+<script>
+  const size = document.getElementById("size");
+  const output = document.querySelector("output");
+  document.getElementById("add").addEventListener("click", () => {
+    output.textContent = size.value;
+  });
+</script>
+</html>
