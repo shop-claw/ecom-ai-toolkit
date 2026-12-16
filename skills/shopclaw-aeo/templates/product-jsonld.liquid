@@ -1,0 +1,203 @@
+{%- comment -%}
+  aeo-product-jsonld (shopclaw-aeo)
+
+  WHAT IT DOES
+    Emits ONE server-rendered JSON-LD entity for the product page, plus a BreadcrumbList.
+    - Single-variant product: Product with a single Offer.
+    - Multi-variant product: ProductGroup (productGroupID, variesBy, hasVariant[]), each
+      variant a Product with its own sku, gtin (only if barcode is 8/12/13/14 digits), image,
+      url (?variant=) and Offer.
+    - aggregateRating is emitted ONLY when the standard review metafields hold real data
+      (reviews.rating and reviews.rating_count). Nothing is ever hardcoded.
+
+  POLICIES (design choice)
+    Return and shipping policies are NOT repeated per Offer. They live once at the
+    Organization level (see organization-jsonld.liquid: MerchantReturnPolicy and
+    ShippingService with stable @id values). This keeps product markup small and means
+    policy facts have a single source to keep in sync with the published policy pages.
+
+  WHERE TO RENDER
+    Save as snippets/aeo-product-jsonld.liquid, then add this ONE line to the product
+    template (or the main-product section), anywhere in the body:
+      {% render 'aeo-product-jsonld', product: product %}
+
+  IMPORTANT: ONE Product entity per page
+    Remove the theme's own Product JSON-LD ({{ product | structured_data }} in many themes,
+    often in sections/main-product.liquid or snippets/meta-tags.liquid) and any app that
+    injects Product schema (review apps, SEO apps). Duplicate or conflicting Product
+    entities lower trust and can invalidate rich results.
+
+  ASSUMPTIONS
+    - variant.price is in minor units (cents); divided_by: 100.0 gives a plain decimal with
+      no thousands separator. Zero-decimal currencies (JPY etc.) still use Shopify's x100
+      internal representation, so this stays correct there too.
+    - priceCurrency uses cart.currency.iso_code (the shopper's presentment currency).
+    - URLs are built from shop.url (primary domain) and the canonical /products/<handle>
+      path, so collection-scoped URLs never leak into the markup.
+
+  HOW TO VALIDATE
+    - Google Rich Results Test: https://search.google.com/test/rich-results
+    - Schema Markup Validator: https://validator.schema.org/
+    - Also view source (not the inspector) and confirm exactly one Product/ProductGroup.
+{%- endcomment -%}
+{%- liquid
+  assign aeo_product_url = shop.url | append: '/products/' | append: product.handle
+  assign aeo_currency = cart.currency.iso_code
+  assign aeo_multi = false
+  if product.variants.size > 1
+    assign aeo_multi = true
+  endif
+-%}
+
+{%- comment -%} Map option names to schema.org properties, e.g. "size|color|-" (index = option position) {%- endcomment -%}
+{%- assign aeo_keys = '' -%}
+{%- assign aeo_vary = '' -%}
+{%- assign aeo_vsep = '' -%}
+{%- for opt in product.options_with_values -%}
+  {%- assign aeo_oname = opt.name | downcase | strip -%}
+  {%- assign aeo_key = '-' -%}
+  {%- case aeo_oname -%}
+    {%- when 'size' -%}{%- assign aeo_key = 'size' -%}
+    {%- when 'color', 'colour' -%}{%- assign aeo_key = 'color' -%}
+    {%- when 'material' -%}{%- assign aeo_key = 'material' -%}
+    {%- when 'pattern' -%}{%- assign aeo_key = 'pattern' -%}
+  {%- endcase -%}
+  {%- unless forloop.first -%}{%- assign aeo_keys = aeo_keys | append: '|' -%}{%- endunless -%}
+  {%- assign aeo_keys = aeo_keys | append: aeo_key -%}
+  {%- if aeo_key != '-' -%}
+    {%- assign aeo_vary = aeo_vary | append: aeo_vsep | append: '"https://schema.org/' | append: aeo_key | append: '"' -%}
+    {%- assign aeo_vsep = ',' -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign aeo_keys_arr = aeo_keys | split: '|' -%}
+
+{%- comment -%} Build per-variant fragments {%- endcomment -%}
+{%- assign aeo_variants_json = '' -%}
+{%- assign aeo_vsep2 = '' -%}
+{%- assign aeo_frag = '' -%}
+{%- for variant in product.variants -%}
+  {%- comment -%} GTIN: only 8/12/13/14 digit barcodes {%- endcomment -%}
+  {%- assign aeo_bc = variant.barcode | strip -%}
+  {%- assign aeo_gtin = '' -%}
+  {%- if aeo_bc != blank -%}
+    {%- assign aeo_bc_len = aeo_bc | size -%}
+    {%- assign aeo_bc_rest = aeo_bc | remove: '0' | remove: '1' | remove: '2' | remove: '3' | remove: '4' | remove: '5' | remove: '6' | remove: '7' | remove: '8' | remove: '9' -%}
+    {%- if aeo_bc_rest == blank and aeo_bc_len == 8 or aeo_bc_rest == blank and aeo_bc_len == 12 or aeo_bc_rest == blank and aeo_bc_len == 13 or aeo_bc_rest == blank and aeo_bc_len == 14 -%}
+      {%- assign aeo_gtin = aeo_bc -%}
+    {%- endif -%}
+  {%- endif -%}
+
+  {%- assign aeo_sku = variant.sku | default: variant.id | append: '' -%}
+  {%- assign aeo_img = variant.featured_image | default: product.featured_image -%}
+
+  {%- assign aeo_variant_url = aeo_product_url -%}
+  {%- if aeo_multi -%}
+    {%- assign aeo_variant_url = aeo_product_url | append: '?variant=' | append: variant.id -%}
+  {%- endif -%}
+
+  {%- assign aeo_avail = 'https://schema.org/OutOfStock' -%}
+  {%- if variant.available -%}
+    {%- assign aeo_avail = 'https://schema.org/InStock' -%}
+    {%- if variant.inventory_management != blank and variant.inventory_policy == 'continue' and variant.inventory_quantity <= 0 -%}
+      {%- assign aeo_avail = 'https://schema.org/BackOrder' -%}
+    {%- endif -%}
+  {%- endif -%}
+
+  {%- capture aeo_frag -%}
+    "sku": {{ aeo_sku | json }}
+    {%- if aeo_gtin != blank -%}, "gtin": {{ aeo_gtin | json }}{%- endif -%}
+    {%- comment -%} image/url only per variant: a single Product already has them at top level (no duplicate keys) {%- endcomment -%}
+    {%- if aeo_multi -%}
+      {%- if aeo_img != blank -%}, "image": {{ aeo_img | image_url: width: 1200 | json }}{%- endif -%}
+      , "url": {{ aeo_variant_url | json }}
+    {%- endif -%}
+    , "offers": {
+      "@type": "Offer",
+      "url": {{ aeo_variant_url | json }},
+      "price": {{ variant.price | divided_by: 100.0 | round: 2 }},
+      "priceCurrency": {{ aeo_currency | json }},
+      "availability": {{ aeo_avail | json }},
+      "itemCondition": "https://schema.org/NewCondition",
+      "seller": { "@type": "Organization", "name": {{ shop.name | json }} }
+    }
+  {%- endcapture -%}
+
+  {%- if aeo_multi -%}
+    {%- capture aeo_variant_obj -%}
+      {
+        "@type": "Product",
+        "name": {{ product.title | append: ' - ' | append: variant.title | json }},
+        {{ aeo_frag }}
+        {%- for opt in product.options_with_values -%}
+          {%- assign aeo_k = aeo_keys_arr[forloop.index0] -%}
+          {%- if aeo_k != '-' and aeo_k != blank -%}
+            , {{ aeo_k | json }}: {{ variant.options[forloop.index0] | json }}
+          {%- endif -%}
+        {%- endfor -%}
+      }
+    {%- endcapture -%}
+    {%- assign aeo_variants_json = aeo_variants_json | append: aeo_vsep2 | append: aeo_variant_obj -%}
+    {%- assign aeo_vsep2 = ',' -%}
+  {%- endif -%}
+{%- endfor -%}
+
+{%- comment -%} Product images (max 5) {%- endcomment -%}
+{%- capture aeo_images -%}
+  {%- for img in product.images limit: 5 -%}
+    {{ img | image_url: width: 1200 | json }}{%- unless forloop.last -%}, {%- endunless -%}
+  {%- endfor -%}
+{%- endcapture -%}
+
+{%- comment -%} Real review data only {%- endcomment -%}
+{%- assign aeo_rating_obj = product.metafields.reviews.rating.value -%}
+{%- assign aeo_rating_count = product.metafields.reviews.rating_count.value | default: 0 | plus: 0 -%}
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": {% if aeo_multi %}"ProductGroup"{% else %}"Product"{% endif %},
+  "name": {{ product.title | json }},
+  "url": {{ aeo_product_url | json }},
+  "description": {{ product.description | strip_html | strip_newlines | truncate: 5000 | json }}
+  {%- if aeo_images != blank -%}, "image": [{{ aeo_images }}]{%- endif -%}
+  {%- if product.vendor != blank -%}, "brand": { "@type": "Brand", "name": {{ product.vendor | json }} }{%- endif -%}
+  {%- if product.category.name != blank -%}, "category": {{ product.category.name | json }}{%- endif -%}
+  {%- if aeo_rating_obj != blank and aeo_rating_count > 0 -%}
+  , "aggregateRating": {
+    "@type": "AggregateRating",
+    "ratingValue": {{ aeo_rating_obj.rating | json }},
+    "bestRating": {{ aeo_rating_obj.scale_max | json }},
+    "worstRating": {{ aeo_rating_obj.scale_min | json }},
+    "ratingCount": {{ aeo_rating_count }}
+  }
+  {%- endif -%}
+  {%- if aeo_multi -%}
+  , "productGroupID": {{ product.id | append: '' | json }}
+  {%- if aeo_vary != blank -%}, "variesBy": [{{ aeo_vary }}]{%- endif -%}
+  , "hasVariant": [{{ aeo_variants_json }}]
+  {%- else -%}
+  , {{ aeo_frag }}
+  {%- endif -%}
+}
+</script>
+
+{%- comment -%} BreadcrumbList: Home > collection (if any) > product {%- endcomment -%}
+{%- assign aeo_coll = collection | default: product.collections.first -%}
+{%- if aeo_coll.handle == 'all' or aeo_coll.handle == 'frontpage' -%}
+  {%- assign aeo_coll = product.collections.first -%}
+{%- endif -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Home", "item": {{ shop.url | json }} },
+    {%- if aeo_coll != blank and aeo_coll.handle != blank %}
+    { "@type": "ListItem", "position": 2, "name": {{ aeo_coll.title | json }}, "item": {{ shop.url | append: '/collections/' | append: aeo_coll.handle | json }} },
+    { "@type": "ListItem", "position": 3, "name": {{ product.title | json }}, "item": {{ aeo_product_url | json }} }
+    {%- else %}
+    { "@type": "ListItem", "position": 2, "name": {{ product.title | json }}, "item": {{ aeo_product_url | json }} }
+    {%- endif %}
+  ]
+}
+</script>

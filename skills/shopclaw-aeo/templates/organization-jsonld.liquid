@@ -1,0 +1,132 @@
+{%- comment -%}
+  aeo-organization-jsonld (shopclaw-aeo)
+
+  WHAT IT DOES
+    Homepage-only JSON-LD: an OnlineStore (subtype of Organization) carrying contact data,
+    one MerchantReturnPolicy (@id #return-policy) and one ShippingService (@id #shipping),
+    plus a WebSite with a SearchAction. Product pages do not repeat policies; this is the
+    single source.
+
+  WHERE TO RENDER
+    Save as snippets/aeo-organization-jsonld.liquid and add to layout/theme.liquid, inside
+    <head>:
+      {% render 'aeo-organization-jsonld' %}
+    The homepage check is built in. If the theme or an app already emits Organization or
+    WebSite JSON-LD, remove it so there is only one of each.
+
+  !!! LOUD WARNING !!!
+    The policy values below (return days, fees, countries, shipping cost, transit days) MUST
+    MATCH THE PUBLISHED refund and shipping policy text on the store, word for word in
+    substance. Structured data that contradicts the visible policy is a merchant-listing
+    violation and makes answer engines quote wrong facts. Change the policy page and these
+    variables together, never one without the other.
+
+  HOW TO VALIDATE
+    Google Rich Results Test and https://validator.schema.org/ on the homepage URL.
+{%- endcomment -%}
+{%- if template.name == 'index' -%}
+
+{%- comment -%} ===== POLICY FACTS: MUST MATCH THE PUBLISHED POLICIES ===== {%- endcomment -%}
+{%- assign aeo_return_days = 30 -%}
+{%- assign aeo_return_fees = 'ReturnShippingFees' -%}{%- comment -%} 'FreeReturn' or 'ReturnShippingFees' {%- endcomment -%}
+{%- assign aeo_return_country = 'US' -%}{%- comment -%} ISO 3166-1 alpha-2 {%- endcomment -%}
+{%- assign aeo_ship_countries = 'US' -%}{%- comment -%} comma separated ISO codes, e.g. 'US,CA,GB' {%- endcomment -%}
+{%- assign aeo_ship_rate = 0 -%}{%- comment -%} flat shipping cost in store currency, plain number {%- endcomment -%}
+{%- assign aeo_ship_min_days = 2 -%}{%- comment -%} transit time, business days {%- endcomment -%}
+{%- assign aeo_ship_max_days = 7 -%}
+{%- comment -%} ========================================================== {%- endcomment -%}
+
+{%- assign aeo_logo = settings.logo | default: shop.brand.logo -%}
+{%- assign aeo_social = shop.brand.metafields.social_links -%}
+{%- comment -%}
+  sameAs: brand social links come from shop.brand.metafields.social_links.<platform>.value.
+  Add other profiles (Wikipedia, Wikidata, LinkedIn, Trustpilot) to the manual list below.
+{%- endcomment -%}
+{%- capture aeo_same_as -%}
+  {%- assign aeo_sep = '' -%}
+  {%- assign aeo_platforms = 'facebook,instagram,tiktok,pinterest,snapchat,tumblr,vimeo,twitter,youtube' | split: ',' -%}
+  {%- for p in aeo_platforms -%}
+    {%- assign aeo_url = aeo_social[p].value -%}
+    {%- if aeo_url != blank -%}{{ aeo_sep }}{{ aeo_url | json }}{%- assign aeo_sep = ',' -%}{%- endif -%}
+  {%- endfor -%}
+  {%- comment -%} Manual extras, uncomment and fill (keep the leading comma only if the list above is non-empty):
+  , "https://www.example.com/your-profile"
+  {%- endcomment -%}
+{%- endcapture -%}
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "OnlineStore",
+      "@id": {{ shop.url | append: '/#organization' | json }},
+      "name": {{ shop.name | json }},
+      "url": {{ shop.url | json }}
+      {%- if aeo_logo != blank -%}, "logo": {{ aeo_logo | image_url: width: 600 | json }}{%- endif -%}
+      {%- if shop.description != blank -%}, "description": {{ shop.description | strip_html | strip_newlines | json }}{%- endif -%}
+      {%- if aeo_same_as != blank -%}, "sameAs": [{{ aeo_same_as }}]{%- endif -%}
+      , "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer service",
+        "email": {{ shop.email | json }}
+        {%- if shop.phone != blank -%}, "telephone": {{ shop.phone | json }}{%- endif -%}
+      }
+      , "hasMerchantReturnPolicy": {
+        "@type": "MerchantReturnPolicy",
+        "@id": {{ shop.url | append: '/#return-policy' | json }},
+        "applicableCountry": {{ aeo_return_country | json }},
+        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+        "merchantReturnDays": {{ aeo_return_days }},
+        "returnMethod": "https://schema.org/ReturnByMail",
+        "returnFees": "https://schema.org/{{ aeo_return_fees }}"
+        {%- if shop.refund_policy.url != blank -%}, "merchantReturnLink": {{ shop.url | append: shop.refund_policy.url | json }}{%- endif -%}
+      }
+      , "hasShippingService": {
+        "@type": "ShippingService",
+        "@id": {{ shop.url | append: '/#shipping' | json }},
+        "name": "Standard shipping",
+        "shippingConditions": {
+          "@type": "ShippingConditions",
+          "shippingDestination": [
+            {%- assign aeo_dest = aeo_ship_countries | split: ',' -%}
+            {%- for c in aeo_dest -%}
+            { "@type": "DefinedRegion", "addressCountry": {{ c | strip | json }} }{%- unless forloop.last -%},{%- endunless -%}
+            {%- endfor -%}
+          ],
+          "shippingRate": {
+            "@type": "MonetaryAmount",
+            "value": {{ aeo_ship_rate }},
+            "currency": {{ cart.currency.iso_code | json }}
+          },
+          "transitTime": {
+            "@type": "ServicePeriod",
+            "duration": {
+              "@type": "QuantitativeValue",
+              "minValue": {{ aeo_ship_min_days }},
+              "maxValue": {{ aeo_ship_max_days }},
+              "unitCode": "DAY"
+            }
+          }
+        }
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": {{ shop.url | append: '/#website' | json }},
+      "url": {{ shop.url | json }},
+      "name": {{ shop.name | json }},
+      "publisher": { "@id": {{ shop.url | append: '/#organization' | json }} },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": {{ shop.url | append: '/search?q={search_term_string}' | json }}
+        },
+        "query-input": "required name=search_term_string"
+      }
+    }
+  ]
+}
+</script>
+{%- endif -%}

@@ -1,0 +1,3 @@
+{"brand":"Wand Shop","aliases":["WandShop"],"domain":"wandshop.test","market":"ES","engines":["chatgpt","perplexity"],
+ "not_confused_with":[{"name":"Wand Inc","terms":["software","SaaS"]}],
+ "competitors":{"Wizard Supply Co":{"domain":"wizardsupply.example","aliases":["Wizard Supply"]},"Wandmakers Guild":"wandmakers.example"}}

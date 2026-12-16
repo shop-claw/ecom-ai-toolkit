@@ -1,0 +1,87 @@
+{%- comment -%}
+  templates/agents.md.liquid (shopclaw-aeo)
+
+  Served at /agents.md. Shopify mirrors it at /llms.txt and /llms-full.txt unless you add
+  templates/llms.txt.liquid or templates/llms-full.txt.liquid (copy this file there to customise
+  them separately).
+
+  FILL markers: every line containing "FILL" is a fact only the merchant knows. Replace it, then
+  delete the word FILL. Do not publish with FILL markers left in.
+  Facts (shipping, returns, warranty) MUST match the published policy pages. If they differ,
+  agents will quote this file and the store will be wrong in answers.
+
+  Optional navigation: create a menu with handle "aeo-agents" (Online Store > Navigation) to
+  choose which collections are listed. Without it, the 10 largest collections are used.
+  Optional best sellers: a manual or automated collection with handle "best-sellers".
+{%- endcomment -%}
+# {{ shop.name }}
+
+> {{ shop.description | strip_html | strip_newlines | default: 'FILL: one factual paragraph: what the store sells, since when, where it is based, what makes the catalog specific.' }}
+
+Store URL: {{ shop.url }}
+Currency: {{ shop.currency }}
+
+## Who it serves
+
+FILL: the customer groups and use cases (for example: home baristas, office managers, gift buyers). State facts, not claims.
+
+## Top collections
+
+{%- if linklists['aeo-agents'].links.size > 0 %}
+{% for link in linklists['aeo-agents'].links %}
+- [{{ link.title }}]({{ shop.url }}{{ link.url }})
+{%- endfor %}
+{%- else %}
+{% assign aeo_cols = collections | sort: 'products_count' | reverse %}
+{%- assign aeo_n = 0 -%}
+{%- for c in aeo_cols -%}
+{%- if c.products_count > 0 and c.handle != 'all' and c.handle != 'frontpage' and aeo_n < 10 %}
+- [{{ c.title }}]({{ shop.url }}{{ c.url }}) ({{ c.products_count }} products)
+{%- assign aeo_n = aeo_n | plus: 1 -%}
+{%- endif -%}
+{%- endfor %}
+{%- endif %}
+
+## Best sellers
+{% if collections['best-sellers'].products_count > 0 %}
+{%- for p in collections['best-sellers'].products limit: 10 %}
+- [{{ p.title }}]({{ shop.url }}/products/{{ p.handle }}): {% if p.price_varies %}from {{ p.price_min | money_without_currency }} to {{ p.price_max | money_without_currency }}{% else %}{{ p.price | money_without_currency }}{% endif %} {{ shop.currency }}
+{%- endfor %}
+{% else %}
+No "best-sellers" collection exists yet. FILL: create one, or list products here by hand.
+{% endif %}
+
+## Shipping
+
+- Ships to: FILL (countries)
+- Delivery times: FILL (business days per region)
+- Costs: FILL (flat rate or table)
+- Free shipping threshold: FILL (amount, or "none")
+- Policy: {{ shop.url }}{{ shop.shipping_policy.url }}
+
+## Returns
+
+- Return window: FILL (days, must equal merchantReturnDays in the Organization JSON-LD)
+- Who pays return shipping: FILL
+- Policy: {{ shop.url }}{{ shop.refund_policy.url }}
+
+## Warranty and authenticity
+
+FILL: manufacturer warranty terms, and how product authenticity is sourced (licensed, official distributor, etc.). State only what is true and provable.
+
+## Contact
+
+- Email: {{ shop.email }}
+{%- if shop.phone != blank %}
+- Phone: {{ shop.phone }}
+{%- endif %}
+- Contact page: {{ shop.url }}/pages/contact
+
+## For agents
+
+- Product data (JSON): {{ shop.url }}/products/{handle}.json
+- Collection products (JSON): {{ shop.url }}/collections/{handle}/products.json
+- Search: {{ shop.url }}/search?q={query}
+- Commerce discovery (UCP): {{ shop.url }}/.well-known/ucp
+- Sitemap: {{ shop.url }}/sitemap.xml
+- Product pages carry schema.org JSON-LD (Product or ProductGroup, Offer with price, currency and availability).

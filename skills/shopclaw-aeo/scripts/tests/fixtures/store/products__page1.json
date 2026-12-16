@@ -1,0 +1,2 @@
+{"products":[{"id":1,"handle":"elder-wand","title":"Elder Wand","vendor":"Wand Shop","product_type":"Wand","body_html":"<p>A wand made of elder wood. Length 38 cm.</p>","options":[{"name":"Size"}],"variants":[{"sku":"EW-1","price":"35.00"},{"sku":"EW-2","price":"45.00"}],"images":[{"alt":"Elder wand"}]},
+{"id":2,"handle":"cape","title":"Cape","vendor":"","product_type":"","body_html":"","options":[{"name":"Title"}],"variants":[{"sku":"","price":"10.00"}],"images":[]}]}
